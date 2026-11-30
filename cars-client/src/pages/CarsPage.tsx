@@ -1,15 +1,22 @@
-import { useEffect, useState } from 'react';
-import axios from 'axios';
-import type { Car } from '../models/Car';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCars, deleteCar } from '../services/carService';
+import { queryKeys } from '../queries/queryKeys';
 import { useCarUiStore } from '../store/useCarUiStore';
 import { useAuthStore } from '../store/useAuthStore';
 import CarCard from '../components/CarCard';
 
 export default function CarsPage() {
-  const [cars, setCars] = useState<Car[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const {
+    data: cars = [],
+    isPending,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: queryKeys.cars,
+    queryFn: ({ signal }) => getCars(signal),
+  });
 
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.roles.includes('Admin') ?? false;
@@ -42,34 +49,20 @@ export default function CarsPage() {
     ? favoriteCarIdsByUser[user.id] ?? []
     : [];
 
-  useEffect(() => {
-    const controller = new AbortController();
+  const deleteMutation = useMutation({
+    mutationFn: deleteCar,
+    onSuccess: (_data, deletedCarId) => {
+      if (user) {
+        removeFavorite(user.id, deletedCarId);
+      }
 
-    getCars(controller.signal)
-      .then((data) => {
-        setCars(data);
-      })
-      .catch((err: unknown) => {
-        if (axios.isCancel(err)) {
-          return;
-        }
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'Wystąpił nieznany błąd.'
-        );
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cars,
       });
+    },
+  });
 
-    return () => controller.abort();
-  }, []);
-
-  async function handleDelete(id: string) {
+  function handleDelete(id: string) {
     if (!isAdmin) {
       return;
     }
@@ -82,23 +75,7 @@ export default function CarsPage() {
       return;
     }
 
-    try {
-      await deleteCar(id);
-
-      if (user) {
-        removeFavorite(user.id, id);
-      }
-
-      setCars((currentCars) =>
-        currentCars.filter((car) => car.id !== id)
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Nie udało się usunąć samochodu.'
-      );
-    }
+    deleteMutation.mutate(id);
   }
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -115,12 +92,12 @@ export default function CarsPage() {
     return matchesSearch && matchesFavorite;
   });
 
-  if (loading) {
+  if (isPending) {
     return <p>Ładowanie samochodów...</p>;
   }
 
-  if (error) {
-    return <p>Błąd: {error}</p>;
+  if (isError) {
+    return <p>Błąd: {error.message}</p>;
   }
 
   return (
@@ -131,7 +108,9 @@ export default function CarsPage() {
             01 / TWOJA KOLEKCJA
           </span>
 
-          <h1>Samochody<span className="heading-dot">.</span></h1>
+          <h1>
+            Samochody<span className="heading-dot">.</span>
+          </h1>
 
           <p className="collection-description">
             Wszystkie pojazdy. Jedna kolekcja.
@@ -169,6 +148,12 @@ export default function CarsPage() {
           WYNIKI / {String(visibleCars.length).padStart(2, '0')}
         </span>
       </div>
+
+      {deleteMutation.isError && (
+        <p className="error-message">
+          {deleteMutation.error.message}
+        </p>
+      )}
 
       {cars.length === 0 ? (
         <p>Brak samochodów w bazie danych.</p>
