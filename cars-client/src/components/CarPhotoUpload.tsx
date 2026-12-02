@@ -32,7 +32,7 @@ export default function CarPhotoUpload({ carId }: Props) {
           queryKey: queryKeys.car(carId),
         }),
         queryClient.invalidateQueries({
-          queryKey: queryKeys.cars,
+          queryKey: ['cars'],
         }),
       ]);
     },

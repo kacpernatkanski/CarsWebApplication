@@ -89,7 +89,7 @@ export default function EditCarPage() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: queryKeys.cars,
+          queryKey: ['cars'],
         }),
         queryClient.invalidateQueries({
           queryKey: queryKeys.car(id ?? ''),

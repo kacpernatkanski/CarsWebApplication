@@ -1,3 +1,4 @@
+
 import { Link, useParams } from 'react-router';
 import {
   useMutation,
@@ -56,7 +57,7 @@ export default function CarDetailsPage() {
           queryKey: queryKeys.car(id ?? ''),
         }),
         queryClient.invalidateQueries({
-          queryKey: queryKeys.cars,
+          queryKey: ['cars'],
         }),
       ]);
     },

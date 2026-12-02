@@ -3,6 +3,8 @@ import type { Car, NewCar } from '../models/Car';
 import type { CarFormValues } from '../models/CarFormValues';
 import type { CarPhoto } from '../models/CarPhoto';
 import type { Feature } from '../models/Feature';
+import type { CarQuery } from '../models/CarQuery';
+import type { PagedResult } from '../models/PagedResult';
 import { apiClient } from '../api/apiClient';
 
 function createServiceError(
@@ -54,11 +56,66 @@ function toCarData(
 }
 
 export async function getCars(
+  query: CarQuery,
   signal?: AbortSignal
-): Promise<Car[]> {
+): Promise<PagedResult<Car>> {
   try {
-    const response = await apiClient.get<Car[]>(
-      '/cars',
+    const params = new URLSearchParams();
+
+    params.set(
+      'pageNumber',
+      String(query.pageNumber)
+    );
+
+    params.set(
+      'pageSize',
+      String(query.pageSize)
+    );
+
+    if (query.search.trim()) {
+      params.set(
+        'search',
+        query.search.trim()
+      );
+    }
+
+    if (query.fuelType) {
+      params.set(
+        'fuelType',
+        query.fuelType
+      );
+    }
+
+    if (query.bodyType) {
+      params.set(
+        'bodyType',
+        query.bodyType
+      );
+    }
+
+    if (query.sortBy) {
+      params.set(
+        'sortBy',
+        query.sortBy
+      );
+    }
+
+    if (query.sortDirection) {
+      params.set(
+        'sortDirection',
+        query.sortDirection
+      );
+    }
+
+    for (const featureId of query.featureIds) {
+      params.append(
+        'featureIds',
+        featureId
+      );
+    }
+
+    const response = await apiClient.get<PagedResult<Car>>(
+      `/cars?${params.toString()}`,
       { signal }
     );
 
